@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: '3'
+
+tasks:
+  clean:
+    cmds:
+      - rm -rf build
+  deep-clean:
+      - cmds:clean
+      - task: clean
+      - rm -rf .task
+  update:
+    vars:
+      ARGS: '{{ .CLI_ARGS }}'
+    aliases:
+      - update-install
+      - force-install
+    cmds:
+      - task: clean
+      - python -m pip install {{ .ARGS }} {{ .TASKFILE_DIR }}
+
+  stubs-deps:
+    internal: true
+    sources:
+      - pyproject.toml
+    status:
+      - pip show -f mypy types-PyYAML types-request
+    cmds:
+      - pip install '.[type]'
+
+
+  lint-deps:
+    internal: true
+    sources:
+      - pyproject.toml
+    cmds:
+      - pip install '.[lint]'
+
+  generate-stubs:
+    deps:
+      - stubs-deps
+    aliases:
+      - stub-gen
+      - stubgen
+    sources:
+      - pyproject.toml
+      - "*.py"
+    cmds:
+      - stubgen --module dirmock --output . {{ .CLI_ARGS }}
+
+  lint-stubs:
+    deps:
+      - generate-stubs
+    aliases:
+      - stub-lint
+    sources:
+      - "*.pyi"
+    cmds:
+      - for: sources
+        task: lint-file
+        vars:
+          FILE: '{{ .ITEM }}'
+
+  lint-file:
+    deps:
+      - lint-deps
+    requires:
+      vars:
+        - FILE
+    sources:
+      - pyproject.toml
+      - '{{ .FILE }}'
+    cmds:
+      - black {{ .FILE }}
+
+  stubs:
+    cmds:
+      - task: generate-stubs
+      - task: lint-stubs
+  install-module:
+    aliases: ["pip-install", "install-python"]
+    desc: Install with pip
+    cmds:
+      - python3 -m pip install {{ .TASKFILE_DIR }}
+    status:
+      - pip show bible-publications-details
+
+  test:
+    cmds:
+      - python3 -m unittest discover -v -s ./tests -p 'test_dirmock.py'
+  debug-test:
+    env:
+      PYTHONPATH: '{{ .TASKFILE_DIR }}'
+    cmds:
+      - python3 -m pdb -c continue tests/test_dirmock.py

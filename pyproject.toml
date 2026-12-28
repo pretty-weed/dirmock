@@ -1,0 +1,121 @@
+[build-system]
+requires = ["setuptools >= 77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dirmock"
+dynamic = ["version"]
+requires-python = ">=3.12"
+authors = [
+  {name = "Dandelion Good", email = "dandeliongood@proton.me"},
+]
+description = "Mock for a directory which allows user to specify file contents whlie rerouting all file operations to /tmp"
+readme = "README.md"
+license = "0BSD"
+license-files = [
+    "LICENSE",
+]
+keywords = ["Test", "Mock", "Directory"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Programming Language :: Python",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Testing",
+  "Topic :: Software Development :: Testing :: Mocking",
+  "Typing :: Typed"
+]
+
+[project.optional-dependencies]
+test = ["tox~=4.28", "virtualenv-pyenv", "coverage"]
+tooling = [
+    "pre-commit",
+    "reorder-python-imports",
+    "dirmock[lint]",
+    "dirmock[type]"
+]
+lint = ["black"]
+profile = ["snakeviz~=2.2"]
+type = [
+    "mypy~=1.18"
+]
+dev = ["dirmock[tooling]", "dirmock[test]", "dirmock[profile]"]
+
+[project.urls]
+Homepage = "https://github.com/pretty-weed/"
+Repository = "https://github.com/pretty-weed/dirmock"
+"Bug Tracker" = "https://github.com/pretty-weed/dirmock/issues"
+
+
+
+[tool.setuptools]
+py-modules = ["dirmock"]
+
+[tool.tox]
+legacy_tox_ini = """
+[tox]
+deps =
+    "tox~=4.28"
+    "virtualenv-pyenv"
+env_list = clean, 3{.12,.13,.14,.15}{,-type,-lint}, type, lint, report
+
+[testenv]
+description = "Run test under {base_python}"
+extras =
+    test
+    lint
+    type
+setenv=
+    py{27,36,35,34,33}: COVERAGE_FILE={envdir}/.coverage
+    PYENV_VERSION = "3.12.13:3.13.13:3.14.x:3.15.x"
+
+commands =
+    pytest {posargs:-vv}
+
+[tool.tox.env_run_base.set_env]
+
+[tool.tox.env.pyenv]
+requires = ["virtualenv-pyenv"]
+commands =
+    "python3 -m unittest discovery -s tests/ -t . -p 'test_*.py' {posargs:-vv}
+[env.pyenv.set_env]
+VIRTUALENV_DISCOVERY = "pyenv"
+
+[testenv:{,3.12-,3.13-,3.14-,3.15-}type]
+description = "run type check on code base"
+commands =
+    mypy dirmock.py
+    mypy tests
+[tool.tox.env.type.set_env]
+
+[testenv:3.{12,13,14,15}]
+allowlist_externals = env
+setenv =
+    COVERAGE_FILE = {envdir}/.coverage
+commands =
+    coverage run --source=. -m unittest discover -s tests/ -t . -p 'test_*.py'
+
+
+[testenv:{,3.12-,3.13-,3.14-,3.15-}debug]
+commands =
+    python -m pytest --pdb {posargs}
+
+
+[testenv:{,3.12-,3.13-,3.14-,3.15-}lint]
+description = "Run linting on code base"
+commands =
+    black dirmock.py
+    black tests
+
+[testenv:clean]
+commands =
+    coverage erase
+
+[testenv:report]
+deps = coverage
+skip_install = true
+allowlist_externals = bash
+commands =
+    bash -c 'coverage combine {toxworkdir}/*/.coverage'
+    coverage report --fail-under=50
+
+"""
